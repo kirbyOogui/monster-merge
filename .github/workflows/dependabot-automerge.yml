@@ -1,0 +1,41 @@
+# Dependabot の PR を、Vercel のプレビューとほかのチェックが全部通ったら自動でマージする（deps-update スキルのテンプレート）
+# - 大きな版上げ（semver-major）はマージしない（人が見る）
+# - Vercel のプレビューは本番と同じ環境変数でビルドするので、ここでビルドし直さない
+name: Dependabot auto-merge
+on: pull_request
+permissions:
+  contents: write
+  pull-requests: write
+  checks: read
+  statuses: read
+jobs:
+  automerge:
+    name: automerge
+    if: github.event.pull_request.user.login == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - id: meta
+        uses: dependabot/fetch-metadata@v2
+      - name: チェックを待ってマージ
+        if: steps.meta.outputs.update-type != 'version-update:semver-major'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.html_url }}
+        run: |
+          for i in $(seq 1 80); do
+            sleep 30
+            gh pr checks "$PR" --json name,bucket > checks.json 2>/dev/null || true
+            others=$(jq '[.[] | select(.name != "automerge")]' checks.json)
+            total=$(echo "$others" | jq 'length')
+            pending=$(echo "$others" | jq '[.[] | select(.bucket == "pending")] | length')
+            failed=$(echo "$others" | jq '[.[] | select(.bucket == "fail" or .bucket == "cancel")] | length')
+            vercel=$(echo "$others" | jq '[.[] | select(.name | test("Vercel"; "i"))] | length')
+            echo "checks: total=$total pending=$pending failed=$failed vercel=$vercel"
+            if [ "$failed" -gt 0 ]; then echo "失敗したチェックがあるのでマージしない"; exit 1; fi
+            if [ "$total" -gt 0 ] && [ "$pending" -eq 0 ] && [ "$vercel" -gt 0 ]; then
+              gh pr merge "$PR" --squash --delete-branch
+              exit 0
+            fi
+          done
+          echo "時間内にチェックが終わらなかった"; exit 1

@@ -1,0 +1,14 @@
+# Dependabot の設定（deps-update スキルのテンプレート）
+# - 通常の版上げの PR は作らない（open-pull-requests-limit: 0）。脆弱性のセキュリティ更新だけを、1つの PR にまとめる
+# - PR は .github/workflows/dependabot-automerge.yml が、Vercel のプレビューが通ったら自動でマージする
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: "/"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
+    groups:
+      security:
+        applies-to: security-updates
+        patterns: ["*"]
