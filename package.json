@@ -27,7 +27,7 @@
     "eslint": "^9",
     "eslint-config-next": "16.5.0",
     "typescript": "^5",
-    "vitest": "^4.1.10"
+    "vitest": "^4.1.12"
   },
   "overrides": {
     "brace-expansion@<2": "^1.1.21",
